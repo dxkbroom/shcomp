@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.0.5
+
+A patch release fixing upgrades for URL sources whose pinned checksum changed.
+
+### Fixed
+
+- `shcomp install` refetches a cached URL when its content no longer matches the
+  source's `sha256`, instead of failing with a checksum mismatch and reusing the
+  old file. `shcomp load` also rejects a stale cached URL rather than generating
+  a completion from it.
+
 ## v0.0.4
 
 A patch release for the zsh and fish paths: gradle's zsh completion is fixed

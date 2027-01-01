@@ -223,8 +223,15 @@ pub fn generate(
     if let Some(url) = &source.url {
         let url = render(url, context).wrap_err("cannot render `url`")?;
         let path = crate::cache::url_cache_path(cache_root, &url);
-        return std::fs::read_to_string(&path)
-            .wrap_err_with(|| format!("completion `{url}` is not cached; run `shcomp install`"));
+        if !path.is_file() {
+            bail!("completion `{url}` is not cached; run `shcomp install`");
+        }
+        let bytes = std::fs::read(&path)
+            .wrap_err_with(|| format!("cannot read cached completion `{url}`"))?;
+        verify_sha256(&bytes, source.sha256.as_deref(), &url)
+            .wrap_err_with(|| format!("cached completion `{url}` is stale; run `shcomp install`"))?;
+        return String::from_utf8(bytes)
+            .wrap_err_with(|| format!("cached completion `{url}` is not UTF-8"));
     }
     bail!("source has no `run`, `path`, or `url`")
 }
@@ -454,8 +461,9 @@ pub fn fetch_url(
     let path = crate::cache::url_cache_path(cache_root, url);
     if path.exists() {
         let bytes = std::fs::read(&path)?;
-        verify_sha256(&bytes, sha256, url)?;
-        return Ok(path);
+        if verify_sha256(&bytes, sha256, url).is_ok() {
+            return Ok(path);
+        }
     }
     let client = reqwest::blocking::Client::builder()
         .timeout(timeout)
@@ -511,6 +519,69 @@ mod tests {
     #[test]
     fn version_is_none_for_system_bins() {
         assert_eq!(version_for(Path::new("/usr/bin/gh")), None);
+    }
+
+    #[test]
+    fn a_stale_cached_url_is_not_used() {
+        let dir = tempfile::tempdir().unwrap();
+        let url = "https://example.com/_tool";
+        let path = crate::cache::url_cache_path(dir.path(), url);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, "old broken content").unwrap();
+        let source: Source = toml::from_str(&format!(
+            "url = \"{url}\"\nsha256 = \"{}\"",
+            sha256_hex(b"#compdef tool\n")
+        ))
+        .unwrap();
+        let context = TemplateContext::new("tool", "zsh", Path::new("/bin/true"));
+        let error = generate(
+            &source,
+            &context,
+            Duration::from_secs(5),
+            dir.path(),
+            "key",
+            "usage",
+        )
+        .unwrap_err();
+        let message = format!("{error:#}");
+        assert!(message.contains("is stale"), "{message}");
+    }
+
+    #[test]
+    fn fetch_replaces_a_stale_cached_url() {
+        use std::io::{Read, Write};
+
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let body = b"#compdef tool\n";
+        let expected = sha256_hex(body);
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut request = [0u8; 1024];
+            let _ = stream.read(&mut request);
+            write!(
+                stream,
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                body.len()
+            )
+            .unwrap();
+            stream.write_all(body).unwrap();
+        });
+
+        let dir = tempfile::tempdir().unwrap();
+        let url = format!("http://{address}/_tool");
+        let path = crate::cache::url_cache_path(dir.path(), &url);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, "old broken content").unwrap();
+        let fetched = fetch_url(
+            dir.path(),
+            &url,
+            Some(&expected),
+            Duration::from_secs(5),
+        )
+        .unwrap();
+        assert_eq!(std::fs::read(fetched).unwrap(), body);
+        server.join().unwrap();
     }
 
     #[test]
