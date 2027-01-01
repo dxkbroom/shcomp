@@ -1,5 +1,30 @@
 # Changelog
 
+## v0.0.4
+
+A patch release for the zsh and fish paths: gradle's zsh completion is fixed
+upstream, so shcomp no longer needs its workaround, and two fish bugs that made
+`doctor --check` noisy are fixed.
+
+### Changed
+
+- The zsh shim and completion probe no longer set `no_nomatch`. Upstream
+  `gradle/gradle-completion#278` quotes the exclusion groups in `_gradle`, so
+  the workaround from v0.0.2 is removed. The embedded gradle registry item pins
+  the fixed `_gradle` and the current `gradle-completion.bash`. Run
+  `shcomp install` to rewrite the old shims and prewarm the new script.
+- A shared `[tools.completions]` source now applies only to shells declared in
+  `tools.shells`. A tool that lists only zsh and bash no longer gets a fish
+  shim, and a per-shell completion entry still opts its shell in.
+
+### Fixed
+
+- Fish completion validation accepts long options and options before the
+  command selector, so `complete --keep-order ... --command cargo` and similar
+  generated scripts are valid.
+- `doctor --check` finds its path-list sentinels even when an interactive fish
+  emits terminal control sequences before them.
+
 ## v0.0.3
 
 A quality-of-life release for zsh and fish; the plan is in `PLAN.md` under

@@ -36,12 +36,8 @@ pub fn render_shim(command: &str, aliases: &BTreeSet<String>) -> String {
         r#"#compdef {compdef}
 {MARKER}
 {fn_name}() {{
-  # A vendor script may leave an `_arguments` exclusion group unquoted
-  # (`(--no-build-cache)'--build-cache[...]'`), and zsh parses the leading
-  # `(` as a glob group.  Suppress NOMATCH locally, and do not reset the
-  # completion system's options: vendor functions calling `_arguments` need
-  # `extendedglob` and friends from `_comp_setup`.
-  setopt localoptions no_nomatch
+  # Do not reset the completion system's options: vendor functions calling
+  # `_arguments` need `extendedglob` and friends from `_comp_setup`.
   local bin=${{commands[{command}]-}}
   [[ -n $bin ]] || return 1
   if [[ $bin != ${{__shcomp_bin_{ident}-}} ]] || {{ [[ -n ${{__shcomp_script_{ident}-}} ]] && [[ ${{__shcomp_script_{ident}}} -ot $bin ]]; }}; then
@@ -325,8 +321,7 @@ pub fn doctor(config: &Config, registry: &Registry, check: bool) -> Result<Vec<F
 /// dies inside a completion is reported rather than silently offering nothing.
 ///
 /// The failure this catches is the vendor's, not shcomp's: an unquoted glob or
-/// a helper that does not exist. The shim guards the first (gradle's case);
-/// anything else shows up here as an error or an empty answer.
+/// a helper that does not exist shows up here as an error or an empty answer.
 pub(crate) fn smoke(
     config: &Config,
     registry: &Registry,

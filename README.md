@@ -48,7 +48,7 @@ Or pin a version in `mise.toml`:
 
 ```toml
 [tools]
-"packslip:github.com/dxkbroom/shcomp" = "0.0.3"
+"packslip:github.com/dxkbroom/shcomp" = "0.0.4"
 ```
 
 For local development, build from the checkout:
@@ -382,16 +382,12 @@ shcomp complete-word <command> <command> ""
 shcomp doctor --check
 ```
 
-A vendor zsh script sometimes writes an `_arguments` spec with its exclusion
-group unquoted, as `(--no-build-cache)'--build-cache[…]'`. zsh reads the leading
-`(` as a glob group, and under the default `NOMATCH` a word that matches
-nothing aborts the whole completion — which is why gradle's completion failed
-on flags with a negative form. shcomp's shim sets `no_nomatch` for the vendor
-body, so the literal word reaches `_arguments` as the author intended. Other
-vendor failures are reported by `doctor --check`, which runs one real completion
-per tool and names the command that failed.
+A vendor script that dies inside completion — an unquoted glob, a missing
+helper, or an empty answer — is reported by `doctor --check`, which runs one
+real completion per tool and names the command that failed and the
+`complete-word` command to reproduce it.
 
-## Known limitations in v0.0.3
+## Known limitations in v0.0.4
 
 - zsh and fish only; bash, Nushell and PowerShell are follow-up issues.
 - A vendor completion that needs several Tab presses to reach a different state
@@ -417,7 +413,7 @@ stub, its own shim wins, and `doctor` reports that as `ok`.
 
 ## Roadmap
 
-The follow-up issues are the plan beyond v0.0.3:
+The follow-up issues are the plan beyond v0.0.4:
 
 |Area|Issue|
 |---|---|
