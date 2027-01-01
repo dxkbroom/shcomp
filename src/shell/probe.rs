@@ -66,7 +66,9 @@ pub fn loading_line_in_effect(config: &Config, shell: &str) -> bool {
 pub fn search_path(shell: &str) -> Result<Vec<PathBuf>> {
     let script = match shell {
         "zsh" => format!("print -r -- {BEGIN}; print -rl -- $fpath; print -r -- {END}"),
-        "fish" => format!("echo {BEGIN}; printf '%s\\n' $fish_complete_path; echo {END}"),
+        "fish" => format!(
+            "printf '\\n%s\\n' {BEGIN}; printf '%s\\n' $fish_complete_path; printf '\\n%s\\n' {END}"
+        ),
         other => bail!("`{other}` is not a shell shcomp can probe"),
     };
     let mut command = Command::new(shell);

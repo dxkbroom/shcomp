@@ -74,8 +74,14 @@ pub struct VersionSpec {
 
 impl RegistryTool {
     /// Resolve the effective source for a shell by merging the shared default
-    /// with any per-shell override. Returns `None` when no recipe exists.
+    /// with any per-shell override. Returns `None` when the tool does not
+    /// declare completions for that shell.
     pub fn source(&self, shell: &str) -> Option<Source> {
+        if !self.shells.iter().any(|declared| declared == shell)
+            && !self.completions.shells.contains_key(shell)
+        {
+            return None;
+        }
         self.completions.resolve(shell)
     }
 
@@ -952,6 +958,23 @@ url = "https://example.com/_tool"
         let item: RegistryItem = toml::from_str(item).unwrap();
         let error = format!("{:?}", validate_item(&item, true).unwrap_err());
         assert!(error.contains("sha256"), "{error}");
+    }
+
+    #[test]
+    fn a_shared_source_only_applies_to_declared_shells() {
+        let item = r#"
+repo = "example/tool"
+[[tools]]
+name = "tool"
+shells = ["zsh", "bash"]
+[tools.completions]
+run = ["tool", "{{ shell }}"]
+"#;
+        let registry = registry(&[item]);
+        let tool = &registry.resolve_str("example/tool").unwrap().tool;
+        assert!(tool.source("zsh").is_some());
+        assert!(tool.source("bash").is_some());
+        assert!(tool.source("fish").is_none());
     }
 
     #[test]
